@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F2EBDD">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src 'self'">
+<title>ريموت التلفزيون</title>
+<style>
+@font-face{font-family:'Cairo';src:url("fonts/Cairo.ttf") format("truetype");font-weight:200 1000;font-style:normal;font-display:swap}
+:root{
+  --paper:#F2EBDD; --paper-hi:#FBF8F0; --paper-lo:#E7DEC9;
+  --ink:#1E1A15; --ink-2:#5A5043; --ink-3:#8C8170;
+  --red:#B3261E; --red-deep:#8A1B15;
+  --gold:#B8860B; --gold-hi:#E2C06A; --gold-wash:#F1E4BC;
+  --ok:#2F6B3F;
+  --font:'Cairo',system-ui,'Segoe UI',Tahoma,sans-serif;
+  --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .25 0 0 0 0 .15 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{min-height:100dvh;background:var(--paper) var(--noise);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.5;padding-top:env(safe-area-inset-top)}
+button,input{font:inherit;color:inherit}
+button{-webkit-tap-highlight-color:transparent}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+body{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+input{-webkit-user-select:text;user-select:text}
+
+/* ---------- الصفحة ---------- */
+.app{max-width:460px;margin:0 auto;padding:16px 16px 130px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 0 18px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand-mark{width:46px;height:46px;border:1.5px solid var(--ink);border-radius:13px 13px 13px 4px;background:var(--gold-hi);box-shadow:-3px 3px 0 var(--ink);display:grid;place-items:center}
+.brand h1{font-size:21px;font-weight:800;line-height:1.15}
+.brand p{font-size:12.5px;color:var(--ink-2);font-weight:600}
+.conn .ip{display:none;font-weight:600;color:var(--ink-2)}
+@media(min-width:520px){.conn .ip{display:inline}}
+.conn{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;flex:none;padding:8px 14px;border:1.5px solid var(--ink);border-radius:999px;background:var(--paper-hi);font-weight:700;font-size:13px;cursor:pointer;box-shadow:-2px 2px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+.conn:active{transform:translate(-1px,1px);box-shadow:-1px 1px 0 var(--ink)}
+.conn .dot{width:9px;height:9px;border-radius:50%;background:var(--ink-3)}
+.conn[data-state=connected] .dot{background:var(--ok);animation:ping 2.2s infinite}
+.conn[data-state=connecting] .dot{background:var(--gold);animation:blink .6s infinite alternate}
+.conn[data-state=offline] .dot{background:var(--red)}
+
+
+.grid{display:grid;gap:0}
+.controls{width:100%}
+
+/* ---------- لوحة الحالة ---------- */
+.stat{border:1.5px solid var(--ink);border-radius:18px;background:var(--paper-hi);box-shadow:-4px 4px 0 var(--ink);padding:12px 14px;display:grid;gap:10px;margin-bottom:18px}
+.stat-main{display:flex;align-items:center;gap:10px}
+.stat-dot{width:12px;height:12px;border-radius:50%;background:var(--ink-3);flex:none}
+.stat-dot[data-state=connected]{background:var(--ok);animation:ping 2.2s infinite}
+.stat-dot[data-state=connecting]{background:var(--gold);animation:blink .6s infinite alternate}
+.stat-dot[data-state=offline]{background:var(--red)}
+.stat-txt{flex:1;min-width:0;display:grid;line-height:1.35}
+.stat-txt b{font-size:15px;font-weight:800}
+.stat-txt span{font-size:12.5px;color:var(--ink-2);font-weight:600}
+.stat-info{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12.5px}
+.stat-info div{display:flex;gap:6px;min-width:0}
+.stat-info dt{color:var(--ink-2);font-weight:600}
+.stat-info dd{font-weight:700;overflow-wrap:anywhere}
+.stat-last{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--ink-2);border-top:1.5px dashed var(--ink-3);padding-top:8px}
+.stat-last b{padding:3px 8px;border-radius:8px;background:var(--ink);color:var(--paper-hi);font-size:11.5px;letter-spacing:.04em}
+.stat-last b.tick{animation:tick .5s}
+.stat-last .i{width:18px;height:18px}
+.stat-last .is-ok{color:var(--ok)}
+.stat-last .is-bad{color:var(--red)}
+.dlg .hint{font-size:12.5px;color:var(--ink-2);font-weight:600}
+.dlg-wake{grid-column:1/-1}
+
+/* ---------- تبويبات ---------- */
+.tabs{position:relative;display:grid;grid-template-columns:repeat(4,1fr);border:1.5px solid var(--ink);border-radius:16px;background:var(--paper-lo);padding:4px;margin-bottom:18px}
+.tab{position:relative;z-index:1;background:none;border:0;border-radius:12px;padding:8px 4px 6px;display:grid;justify-items:center;gap:2px;font-size:12px;font-weight:700;color:var(--ink-2);cursor:pointer;transition:color .2s}
+.tab[aria-selected=true]{color:var(--ink)}
+.tab .i{width:21px;height:21px}
+.tab-ind{position:absolute;z-index:0;top:4px;bottom:4px;left:0;width:0;border-radius:12px;background:var(--gold-hi);border:1.5px solid var(--ink);box-shadow:-2px 2px 0 var(--ink);transition:transform .4s cubic-bezier(.3,1.2,.4,1),width .4s}
+.panel[hidden]{display:none}
+.panel{animation:panelIn .25s ease-out}
+
+/* ---------- الأزرار ---------- */
+.k{appearance:none;display:grid;place-items:center;align-content:center;gap:3px;min-height:48px;padding:6px;background:var(--paper-hi);border:1.5px solid var(--ink);border-radius:14px;box-shadow:-3px 3px 0 var(--ink);cursor:pointer;font-size:12px;font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none;transition:transform .09s,box-shadow .09s,background-color .15s}
+.k:hover{background:#fff}
+.k.is-pressed{transform:translate(-2px,2px);box-shadow:-1px 1px 0 var(--ink);background:var(--gold-wash)}
+.k.shake{animation:shake .4s}
+
+.row-top{display:grid;grid-template-columns:64px repeat(3,1fr);gap:12px;margin-bottom:20px}
+.key-power{width:64px;height:64px;min-height:0;border-radius:50%;background:var(--red);color:#fff}
+.key-power:hover{background:#c22d24}
+.key-power.is-pressed{background:var(--red-deep)}
+.key-power .i{width:26px;height:26px}
+.row-top .k:not(.key-power){min-height:64px}
+
+.deck{display:grid;grid-template-columns:62px minmax(0,1fr) 62px;gap:14px;align-items:center;margin-bottom:22px}
+.rocker{display:grid;grid-template-rows:1fr 1.15fr 1fr;height:200px;border:1.5px solid var(--ink);border-radius:32px;background:var(--paper-hi);box-shadow:-3px 3px 0 var(--ink);overflow:hidden}
+.rocker button{background:none;border:0;cursor:pointer;display:grid;place-items:center;align-content:center;transition:background .12s;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.rocker button+button{border-top:1.5px solid var(--ink)}
+.rocker button:hover{background:#fff}
+.rocker button.is-pressed{background:var(--gold-wash)}
+.rk-mid{font-size:10.5px;font-weight:700;color:var(--ink-2);gap:1px}
+.rk-mid .i{width:20px;height:20px}
+
+.dial{position:relative;aspect-ratio:1;width:100%;max-width:236px;margin-inline:auto;border-radius:50%;background:radial-gradient(circle at 50% 38%,#fff 0,var(--paper-hi) 55%,#EFE7D4 100%);border:1.5px solid var(--ink);box-shadow:-4px 4px 0 var(--ink)}
+.dial::before{content:"";position:absolute;inset:5px;border-radius:50%;background:repeating-conic-gradient(var(--ink) 0 .7deg,transparent .7deg 7.5deg);-webkit-mask:radial-gradient(closest-side,transparent 88%,#000 89%);mask:radial-gradient(closest-side,transparent 88%,#000 89%);opacity:.55;pointer-events:none}
+.dial::after{content:"";position:absolute;inset:30%;border-radius:50%;border:1.5px solid var(--gold);pointer-events:none}
+.dp{position:absolute;inset:0;border:0;border-radius:50%;background:none;cursor:pointer;color:var(--ink);touch-action:manipulation;z-index:2;transition:background .12s}
+.dp .i{position:absolute}
+.dp-up{clip-path:polygon(50% 50%,0 0,100% 0)}
+.dp-down{clip-path:polygon(50% 50%,0 100%,100% 100%)}
+.dp-left{clip-path:polygon(50% 50%,0 0,0 100%)}
+.dp-right{clip-path:polygon(50% 50%,100% 0,100% 100%)}
+.dp-up .i{top:calc(20.5% - 11px);left:calc(50% - 11px)}
+.dp-down .i{bottom:calc(20.5% - 11px);left:calc(50% - 11px)}
+.dp-left .i{left:calc(20.5% - 11px);top:calc(50% - 11px)}
+.dp-right .i{right:calc(20.5% - 11px);top:calc(50% - 11px)}
+.dp.is-pressed,.dp:focus-visible{background:radial-gradient(circle closest-side at 50% 50%,transparent 40%,var(--gold-wash) 41% 78%,transparent 79%);outline:none}
+.dp.is-pressed .i{color:var(--red)}
+.ok{position:absolute;inset:33%;z-index:3;border-radius:50%;background:var(--red);color:#fff;border:1.5px solid var(--ink);box-shadow:-2px 2px 0 var(--ink);cursor:pointer;font-weight:800;font-size:15px;display:grid;place-items:center;touch-action:manipulation;transition:transform .09s,box-shadow .09s,background .15s}
+.ok.is-pressed{transform:translate(-2px,2px);box-shadow:0 0 0 var(--ink);background:var(--red-deep)}
+
+.row-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+.row-nav .k{min-height:60px}
+.row-media{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:16px}
+.row-media .k{min-height:50px}
+.row-media .k.main{background:var(--ink);color:var(--paper-hi)}
+.row-media .k.main.is-pressed{background:#3a332a}
+.row-colors{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.row-colors .k{min-height:26px;padding:0;border-radius:999px;box-shadow:-2px 2px 0 var(--ink)}
+.row-colors .k:hover{filter:brightness(1.08)}
+.c-red{background:#B3261E}.c-green{background:#3F7D4E}.c-yellow{background:#D9A21B}.c-blue{background:#2E5F8A}
+.row-colors .k.is-pressed{filter:brightness(.85)}
+
+.drawer-toggle{width:100%;display:flex;justify-content:center;align-items:center;gap:8px;min-height:46px;margin-top:18px;font-size:13.5px}
+.drawer-toggle .chev{transition:transform .35s}
+.drawer-toggle[aria-expanded=true] .chev{transform:rotate(180deg)}
+.drawer{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.3,.9,.3,1)}
+.drawer.open{grid-template-rows:1fr}
+.drawer>div{overflow:hidden;min-height:0}
+.numpad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px 4px 6px}
+.numpad .k{min-height:54px;font-size:20px;font-weight:700}
+.numpad .k.sm{font-size:11px}
+.numpad .k .i{width:20px;height:20px}
+
+/* ---------- لوحة اللمس ---------- */
+.pad{position:relative;height:300px;border:1.5px solid var(--ink);border-radius:22px;background:var(--paper-lo);background-image:radial-gradient(var(--ink-3) 1px,transparent 1.3px);background-size:22px 22px;box-shadow:-4px 4px 0 var(--ink);overflow:hidden;touch-action:none;cursor:grab;display:grid;place-items:center;user-select:none;-webkit-user-select:none}
+.pad.active{cursor:grabbing}
+.pad-hint{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--paper-hi);border:1.5px solid var(--ink);font-weight:700;font-size:13px;pointer-events:none}
+.pad-hint .i{width:18px;height:18px}
+.pad-edge{position:absolute;color:var(--ink-3);opacity:.6;pointer-events:none;transition:color .15s,opacity .15s,transform .15s}
+.pad-edge.hit{color:var(--red);opacity:1;transform:scale(1.35)}
+.pad-edge[data-d=up]{top:10px;left:calc(50% - 11px)}
+.pad-edge[data-d=down]{bottom:10px;left:calc(50% - 11px)}
+.pad-edge[data-d=left]{left:10px;top:calc(50% - 11px)}
+.pad-edge[data-d=right]{right:10px;top:calc(50% - 11px)}
+.pad-dot{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(184,134,11,.28);border:1.5px solid var(--gold);opacity:0;transform:scale(.6);pointer-events:none;transition:opacity .15s,transform .15s}
+.pad.active .pad-dot{opacity:1;transform:scale(1)}
+.rip{position:absolute;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;border:2px solid var(--red);pointer-events:none;animation:rip .5s ease-out forwards}
+.pad-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:20px}
+.pad-keys .k{min-height:56px}
+.sens{display:grid;gap:6px;margin-top:20px;font-weight:700;font-size:13px}
+.sens div{display:flex;justify-content:space-between;color:var(--ink-2);font-size:12px}
+.sens input{width:100%;accent-color:var(--red)}
+
+/* ---------- الكتابة ---------- */
+.card{border:1.5px solid var(--ink);border-radius:20px;background:var(--paper-hi);box-shadow:-4px 4px 0 var(--ink);padding:16px;display:grid;gap:16px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.card-head h2{font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
+.status{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:999px;border:1.5px solid var(--ink-3);font-size:12px;font-weight:700;color:var(--ink-2);transition:background .3s,border-color .3s,color .3s}
+.status i{width:8px;height:8px;border-radius:50%;background:var(--ink-3)}
+.status.live{background:var(--gold-wash);border-color:var(--ink);color:var(--ink)}
+.status.live i{background:var(--red);animation:blink .6s infinite alternate}
+.field{display:grid;gap:6px}
+.field label{font-weight:700;font-size:13px}
+.field input[type=text],.field input[type=search],.field input:not([type]){width:100%;border:1.5px solid var(--ink);border-radius:14px;padding:14px 16px;background:#fff;font-size:18px;outline:none;transition:box-shadow .2s}
+.field input:focus{box-shadow:0 0 0 4px var(--gold-hi)}
+.switch-row{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-size:14px}
+.sw{position:relative;width:52px;height:30px;border-radius:999px;border:1.5px solid var(--ink);background:var(--paper-lo);cursor:pointer;transition:background .25s;flex:none}
+.sw::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:21px;height:21px;border-radius:50%;background:var(--ink);transition:transform .3s cubic-bezier(.3,1.4,.5,1),background .25s}
+.sw[aria-checked=true]{background:var(--gold-hi)}
+.sw[aria-checked=true]::after{transform:translateX(-22px);background:var(--red)}
+.type-actions{display:grid;grid-template-columns:56px 56px 1fr;gap:10px}
+.type-actions .k{min-height:56px}
+.k.primary{background:var(--red);color:#fff;font-size:14px;grid-auto-flow:column;gap:8px}
+.k.primary:hover{background:#c22d24}
+.k.primary.is-pressed{background:var(--red-deep)}
+.k.wide{grid-auto-flow:column;gap:8px;min-height:50px;font-size:14px}
+
+/* ---------- التطبيقات ---------- */
+.apps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.app-tile{min-height:104px;gap:8px;font-size:13px}
+.app-ico{width:48px;height:48px;border-radius:50%;background:var(--gold-wash);border:1.5px solid var(--ink);display:grid;place-items:center;transition:background .2s,transform .3s cubic-bezier(.3,1.4,.5,1)}
+.app-tile:hover .app-ico{background:var(--gold-hi);transform:rotate(-6deg) scale(1.06)}
+.app-tile.add{background:transparent;border-style:dashed;box-shadow:none;color:var(--ink-2)}
+.app-tile.add .app-ico{background:transparent;border-style:dashed}
+.apps-note{margin-top:16px;font-size:12.5px;color:var(--ink-2);font-weight:600}
+
+/* ---------- تنبيهات ---------- */
+.prompt{position:fixed;inset-inline:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:440px;margin-inline:auto;display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--ink);border-radius:18px;background:var(--gold-hi);box-shadow:-4px 4px 0 var(--ink);transform:translateY(170%);visibility:hidden;transition:transform .5s cubic-bezier(.3,1.3,.4,1),visibility 0s .5s;z-index:30}
+.prompt.show{transform:none;visibility:visible;transition-delay:0s}
+.prompt p{flex:1;font-weight:700;font-size:14px;line-height:1.35}
+.prompt .k{min-height:42px;padding:6px 14px;font-size:13px;grid-auto-flow:column;gap:6px}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translate(-50%,30px);opacity:0;display:flex;align-items:center;gap:8px;padding:10px 16px;border-radius:14px;background:var(--ink);color:var(--paper-hi);font-weight:600;font-size:14px;max-width:calc(100vw - 32px);pointer-events:none;transition:transform .4s cubic-bezier(.3,1.3,.4,1),opacity .25s,bottom .3s;z-index:40}
+.toast.show{transform:translate(-50%,0);opacity:1}
+.toast .i{width:18px;height:18px;color:var(--gold-hi)}
+body.has-prompt .toast{bottom:calc(100px + env(safe-area-inset-bottom))}
+
+dialog{margin:auto;border:1.5px solid var(--ink);border-radius:22px;background:var(--paper) var(--noise);color:var(--ink);padding:0;width:min(92vw,420px);box-shadow:-6px 6px 0 var(--ink)}
+dialog::backdrop{background:rgba(30,26,21,.5)}
+dialog[open]{animation:pop .35s cubic-bezier(.3,1.3,.4,1)}
+.dlg{display:grid;gap:16px;padding:18px}
+.dlg-head{display:flex;justify-content:space-between;align-items:center}
+.dlg-head h2{font-size:18px;font-weight:800;display:flex;gap:8px;align-items:center}
+.icon-btn{width:40px;height:40px;border-radius:12px;border:1.5px solid var(--ink);background:var(--paper-hi);display:grid;place-items:center;cursor:pointer}
+.dlg ol{padding-inline-start:20px;display:grid;gap:4px;color:var(--ink-2);font-size:13.5px;font-weight:600}
+.dlg-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dlg-actions .k{min-height:50px;font-size:14px}
+
+
+/* ---------- حركة ---------- */
+.stamp{animation:stamp .55s cubic-bezier(.2,.9,.25,1.15) backwards;animation-delay:calc(var(--i,0) * 24ms + 250ms)}
+@keyframes stamp{from{opacity:0;transform:translate(4px,-5px) scale(1.14);box-shadow:0 0 0 0 var(--ink)}}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(47,107,63,.55)}70%,100%{box-shadow:0 0 0 8px rgba(47,107,63,0)}}
+@keyframes blink{to{opacity:.35}}
+@keyframes caret{50%{opacity:0}}
+@keyframes ring{from{transform:scale(1);opacity:.9}to{transform:scale(2.3);opacity:0}}
+@keyframes beat{50%{transform:scale(1.12)}}
+@keyframes load{to{transform:scaleX(1)}}
+@keyframes rip{to{transform:scale(5);opacity:0}}
+@keyframes tick{0%{background:var(--gold-hi);color:var(--ink)}}
+@keyframes shake{20%,60%{transform:translateX(-5px)}40%,80%{transform:translateX(5px)}}
+@keyframes pop{from{opacity:0;transform:scale(.92) translateY(10px)}}
+@keyframes panelIn{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;animation-delay:0s!important}
+}
+</style>
+</head>
+<body>
+
+<!-- أيقونات SVG -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8"/><path d="M6.3 6.6a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="i-source" viewBox="0 0 24 24"><path d="M4 12h11"/><path d="M11 8l4 4-4 4"/><path d="M15 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4"/></symbol>
+  <symbol id="i-vol-up" viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-vol-down" viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3l4.5-3.5v12L7 14.5H4z"/><path d="M16 9.5l5 5"/><path d="M21 9.5l-5 5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-6h4v6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h2"/><path d="M10 17h10"/><circle cx="8" cy="17" r="2"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></symbol>
+  <symbol id="i-guide" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16"/><path d="M9 10v9"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6.5" y="5" width="3.5" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="3.5" height="14" rx="1" fill="currentColor"/></symbol>
+  <symbol id="i-rewind" viewBox="0 0 24 24"><path d="M11 6.5L4 12l7 5.5z" fill="currentColor"/><path d="M20 6.5L13 12l7 5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-ff" viewBox="0 0 24 24"><path d="M13 6.5L20 12l-7 5.5z" fill="currentColor"/><path d="M4 6.5L11 12l-7 5.5z" fill="currentColor"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor"/></symbol>
+  <symbol id="i-dialpad" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="6" cy="5" r="1.5"/><circle cx="12" cy="5" r="1.5"/><circle cx="18" cy="5" r="1.5"/><circle cx="6" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="18" cy="12" r="1.5"/><circle cx="6" cy="19" r="1.5"/><circle cx="12" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></g></symbol>
+  <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01"/><path d="M7 14h10"/></symbol>
+  <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M5 4l5.5 15 2.3-6.2L19 10.5z"/></symbol>
+  <symbol id="i-apps" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 9a14 14 0 0 1 18 0"/><path d="M6 12.5a9.5 9.5 0 0 1 12 0"/><path d="M9 16a5 5 0 0 1 6 0"/><path d="M12 19.5v.01"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></symbol>
+  <symbol id="i-enter" viewBox="0 0 24 24"><path d="M20 5v7a3 3 0 0 1-3 3H5"/><path d="M9 11l-4 4 4 4"/></symbol>
+  <symbol id="i-backspace" viewBox="0 0 24 24"><path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12.5 9.5l5 5"/><path d="M17.5 9.5l-5 5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14"/><path d="M9 7V4h6v3"/><path d="M7 7l1 13h8l1-13"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-play-sq" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4"/></symbol>
+  <symbol id="i-clapper" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M4 10l15-5"/><path d="M8.5 8.6l2 3M13.5 7l2 3"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M5 17l5-4 3 2.5 3-3 3 3"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.4.7-4 3.8 1 5.4L12 16.3 7.2 18.9l1-5.4-4-3.8 5.4-.7z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+</svg>
+
+<main class="app">
+  <header class="top">
+    <div class="brand">
+      <div class="brand-mark"><svg class="i"><use href="#i-tv"/></svg></div>
+      <div>
+        <h1>ريموت التلفزيون</h1>
+        <p>سامسونج 50 بوصة</p>
+      </div>
+    </div>
+    <button class="conn" id="connBtn" data-state="offline" aria-haspopup="dialog">
+      <span class="dot"></span><span id="connLabel">غير متصل</span><span class="ip" id="connIp"></span>
+    </button>
+  </header>
+
+  <div class="grid">
+
+    <section class="stat" aria-label="حالة التلفزيون" aria-live="polite">
+      <div class="stat-main">
+        <span class="stat-dot" id="stDot" data-state="offline"></span>
+        <div class="stat-txt"><b id="stState">غير متصل</b><span id="stDetail" hidden></span></div>
+        <span class="status live" id="imeBadge" hidden><i></i>التلفزيون ينتظر كتابة</span>
+      </div>
+      <dl class="stat-info" id="stInfo" hidden>
+        <div id="stNameRow"><dt>التلفزيون</dt><dd id="stName"></dd></div>
+        <div id="stModelRow"><dt>الموديل</dt><dd id="stModel" dir="ltr"></dd></div>
+      </dl>
+      <div class="stat-last"><span>آخر أمر</span><b id="lastKey" dir="ltr">—</b><svg class="i" id="lastIc" hidden></svg></div>
+    </section>
+
+    <section class="controls" aria-label="أزرار التحكم">
+      <div class="tabs" role="tablist" id="tabs" aria-label="أنماط التحكم">
+        <span class="tab-ind" id="tabInd" aria-hidden="true"></span>
+        <button class="tab" role="tab" id="t-remote" aria-controls="p-remote" aria-selected="true" data-tab="remote"><svg class="i"><use href="#i-tv"/></svg>الريموت</button>
+        <button class="tab" role="tab" id="t-pad" aria-controls="p-pad" aria-selected="false" tabindex="-1" data-tab="pad"><svg class="i"><use href="#i-cursor"/></svg>اللمس</button>
+        <button class="tab" role="tab" id="t-type" aria-controls="p-type" aria-selected="false" tabindex="-1" data-tab="type"><svg class="i"><use href="#i-keyboard"/></svg>الكتابة</button>
+        <button class="tab" role="tab" id="t-apps" aria-controls="p-apps" aria-selected="false" tabindex="-1" data-tab="apps"><svg class="i"><use href="#i-apps"/></svg>التطبيقات</button>
+      </div>
+
+
+      <!-- الريموت -->
+      <div class="panel" role="tabpanel" id="p-remote" aria-labelledby="t-remote">
+        <div class="row-top">
+          <button class="k key-power" data-key="KEY_POWER" aria-label="تشغيل / إيقاف"><svg class="i"><use href="#i-power"/></svg></button>
+          <button class="k" data-key="KEY_SOURCE"><svg class="i"><use href="#i-source"/></svg>المصدر</button>
+          <button class="k" data-key="KEY_VOICE"><svg class="i"><use href="#i-mic"/></svg>صوتي</button>
+          <button class="k" data-key="KEY_MENU"><svg class="i"><use href="#i-menu"/></svg>الإعدادات</button>
+        </div>
+
+        <div class="deck">
+          <div class="rocker" role="group" aria-label="الصوت">
+            <button data-key="KEY_VOLUP" data-repeat aria-label="رفع الصوت"><svg class="i"><use href="#i-plus"/></svg></button>
+            <button class="rk-mid" data-key="KEY_MUTE" aria-label="كتم"><svg class="i"><use href="#i-mute"/></svg><span>كتم</span></button>
+            <button data-key="KEY_VOLDOWN" data-repeat aria-label="خفض الصوت"><svg class="i"><use href="#i-minus"/></svg></button>
+          </div>
+
+          <div class="dial" role="group" aria-label="التنقل">
+            <button class="dp dp-up" data-key="KEY_UP" data-repeat aria-label="لأعلى"><svg class="i"><use href="#i-up"/></svg></button>
+            <button class="dp dp-down" data-key="KEY_DOWN" data-repeat aria-label="لأسفل"><svg class="i"><use href="#i-down"/></svg></button>
+            <button class="dp dp-left" data-key="KEY_LEFT" data-repeat aria-label="لليسار"><svg class="i"><use href="#i-left"/></svg></button>
+            <button class="dp dp-right" data-key="KEY_RIGHT" data-repeat aria-label="لليمين"><svg class="i"><use href="#i-right"/></svg></button>
+            <button class="ok" data-key="KEY_ENTER" aria-label="موافق">OK</button>
+          </div>
+
+          <div class="rocker" role="group" aria-label="القنوات">
+            <button data-key="KEY_CHUP" aria-label="القناة التالية"><svg class="i"><use href="#i-up"/></svg></button>
+            <button class="rk-mid" data-key="KEY_CH_LIST" aria-label="قائمة القنوات"><svg class="i"><use href="#i-list"/></svg><span>قنوات</span></button>
+            <button data-key="KEY_CHDOWN" aria-label="القناة السابقة"><svg class="i"><use href="#i-down"/></svg></button>
+          </div>
+        </div>
+
+        <div class="row-nav">
+          <button class="k" data-key="KEY_RETURN"><svg class="i"><use href="#i-back"/></svg>رجوع</button>
+          <button class="k" data-key="KEY_HOME"><svg class="i"><use href="#i-home"/></svg>الرئيسية</button>
+          <button class="k" data-key="KEY_INFO"><svg class="i"><use href="#i-info"/></svg>معلومات</button>
+          <button class="k" data-key="KEY_GUIDE"><svg class="i"><use href="#i-guide"/></svg>الدليل</button>
+        </div>
+
+        <div class="row-media">
+          <button class="k" data-key="KEY_REWIND" aria-label="رجوع سريع"><svg class="i"><use href="#i-rewind"/></svg></button>
+          <button class="k main" data-key="KEY_PLAY" aria-label="تشغيل"><svg class="i"><use href="#i-play"/></svg></button>
+          <button class="k" data-key="KEY_PAUSE" aria-label="إيقاف مؤقت"><svg class="i"><use href="#i-pause"/></svg></button>
+          <button class="k" data-key="KEY_FF" aria-label="تقديم سريع"><svg class="i"><use href="#i-ff"/></svg></button>
+          <button class="k" data-key="KEY_STOP" aria-label="إيقاف"><svg class="i"><use href="#i-stop"/></svg></button>
+        </div>
+
+        <div class="row-colors" aria-label="الأزرار الملونة">
+          <button class="k c-red" data-key="KEY_RED" aria-label="الزر الأحمر"></button>
+          <button class="k c-green" data-key="KEY_GREEN" aria-label="الزر الأخضر"></button>
+          <button class="k c-yellow" data-key="KEY_YELLOW" aria-label="الزر الأصفر"></button>
+          <button class="k c-blue" data-key="KEY_CYAN" aria-label="الزر الأزرق"></button>
+        </div>
+
+        <button class="k drawer-toggle" id="numToggle" aria-expanded="false" aria-controls="numDrawer">
+          <svg class="i" style="width:18px;height:18px"><use href="#i-dialpad"/></svg>
+          <span>لوحة الأرقام</span>
+          <svg class="i chev" style="width:18px;height:18px"><use href="#i-chev"/></svg>
+        </button>
+        <div class="drawer" id="numDrawer">
+          <div><div class="numpad" id="numpad"></div></div>
+        </div>
+      </div>
+
+      <!-- لوحة اللمس -->
+      <div class="panel" role="tabpanel" id="p-pad" aria-labelledby="t-pad" hidden>
+        <div class="pad" id="pad" aria-label="لوحة لمس: اسحب للتنقل واضغط للاختيار">
+          <svg class="i pad-edge" data-d="up"><use href="#i-up"/></svg>
+          <svg class="i pad-edge" data-d="down"><use href="#i-down"/></svg>
+          <svg class="i pad-edge" data-d="left"><use href="#i-left"/></svg>
+          <svg class="i pad-edge" data-d="right"><use href="#i-right"/></svg>
+          <div class="pad-hint"><svg class="i"><use href="#i-cursor"/></svg>اسحب للتنقل · اضغط للاختيار</div>
+          <span class="pad-dot" id="padDot"></span>
+        </div>
+        <div class="pad-keys">
+          <button class="k" data-key="KEY_RETURN"><svg class="i"><use href="#i-back"/></svg>رجوع</button>
+          <button class="k" data-key="KEY_HOME"><svg class="i"><use href="#i-home"/></svg>الرئيسية</button>
+          <button class="k" data-key="KEY_ENTER"><svg class="i"><use href="#i-check"/></svg>موافق</button>
+        </div>
+        <div class="sens">
+          <label for="sens">حساسية السحب</label>
+          <input type="range" id="sens" min="1" max="5" value="3">
+          <div><span>أبطأ</span><span>أسرع</span></div>
+        </div>
+      </div>
+
+      <!-- الكتابة -->
+      <div class="panel" role="tabpanel" id="p-type" aria-labelledby="t-type" hidden>
+        <div class="card">
+          <div class="card-head">
+            <h2><svg class="i"><use href="#i-keyboard"/></svg>الكتابة على التلفزيون</h2>
+            <span class="status" id="typeStatus"><i></i><span id="typeStatusTx">لا يوجد حقل مفتوح</span></span>
+          </div>
+          <div class="field">
+            <label for="txt">النص</label>
+            <input id="txt" type="text" dir="auto" enterkeyhint="send" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="اكتب هنا وهيظهر على الشاشة">
+          </div>
+          <div class="switch-row">
+            <span>إرسال مباشر أثناء الكتابة</span>
+            <button class="sw" id="liveSw" role="switch" aria-checked="true" aria-label="إرسال مباشر أثناء الكتابة"></button>
+          </div>
+          <button class="k wide" id="sendTextBtn" type="button" hidden><svg class="i"><use href="#i-send"/></svg>إرسال النص للشاشة</button>
+          <div class="type-actions">
+            <button class="k" id="bsBtn" type="button" aria-label="مسح حرف"><svg class="i"><use href="#i-backspace"/></svg></button>
+            <button class="k" id="clrBtn" type="button" aria-label="مسح الكل"><svg class="i"><use href="#i-trash"/></svg></button>
+            <button class="k primary" id="enterBtn" type="button"><svg class="i"><use href="#i-enter"/></svg>بحث / إدخال</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- التطبيقات -->
+      <div class="panel" role="tabpanel" id="p-apps" aria-labelledby="t-apps" hidden>
+        <div class="apps" id="appsGrid"></div>
+        <p class="apps-note" id="appsNote"></p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- لما التلفزيون يطلب كتابة والمستخدم في تبويب تاني -->
+<div class="prompt" id="prompt" role="alert" inert>
+  <svg class="i"><use href="#i-keyboard"/></svg>
+  <p>التلفزيون بيطلب كتابة</p>
+  <button class="k" id="promptBtn" type="button">افتح الكيبورد</button>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"><span id="toastIc"></span><span id="toastTx"></span></div>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <div class="dlg">
+    <div class="dlg-head">
+      <h2 id="dlgTitle"><svg class="i"><use href="#i-wifi"/></svg>الاتصال بالتلفزيون</h2>
+      <button class="icon-btn" id="dlgClose" type="button" aria-label="إغلاق"><svg class="i"><use href="#i-close"/></svg></button>
+    </div>
+    <ol>
+      <li>شغّل التلفزيون وتأكد إنه على نفس الواي فاي.</li>
+      <li>اكتب عنوان IP بتاع التلفزيون.</li>
+      <li>اقبل طلب الاتصال اللي هيظهر على الشاشة.</li>
+    </ol>
+    <div class="field">
+      <label for="ipInput">عنوان IP للتلفزيون</label>
+      <input id="ipInput" type="text" dir="ltr" inputmode="decimal" placeholder="192.168.1.20" autocomplete="off">
+    </div>
+    <div class="field">
+      <label for="macInput">عنوان MAC (اختياري)</label>
+      <input id="macInput" type="text" dir="ltr" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <p class="hint">بيتجاب تلقائي لو التلفزيون رد، ومحتاجه علشان تشغّل التلفزيون من وضع الاستعداد.</p>
+    </div>
+    <div class="dlg-actions">
+      <button class="k primary" id="dlgConnect" type="button">اتصال</button>
+      <button class="k" id="dlgDisconnect" type="button">فصل</button>
+      <button class="k wide dlg-wake" id="dlgWake" type="button"><svg class="i"><use href="#i-power"/></svg>تشغيل بالشبكة</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const ic = (n, c = 'i') => `<svg class="${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------- الجسر (الكود الأصلي) ---------- */
+const B = window.TVBridge || null;
+const call = (fn, ...a) => { try { return B ? B[fn](...a) : undefined; } catch (e) { return undefined; } };
+
+const IP_RE = /^\d{1,3}(\.\d{1,3}){3}$/;
+const MAC_RE = /^([0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}$/;
+const LABEL = { connected: 'متصل', connecting: 'جاري الاتصال…', offline: 'غير متصل' };
+
+/* ---------- التطبيقات ---------- */
+// المعرّفات من ذاكرة مراجع خارجية، وما اتجربتش على تلفزيون حقيقي
+const KNOWN_LIST = [
+  { id: '111299001912',     name: 'يوتيوب',       icon: 'play-sq' },
+  { id: '11101200001',      name: 'نتفلكس',       icon: 'film' },
+  { id: '3201512006785',    name: 'برايم فيديو',  icon: 'clapper' },
+  { id: '3201901017640',    name: 'ديزني+',       icon: 'star' },
+  { id: '3201606009684',    name: 'سبوتيفاي',     icon: 'music' },
+  { id: 'org.tizen.browser', name: 'المتصفح',     icon: 'globe' }
+];
+const KNOWN = Object.fromEntries(KNOWN_LIST.map(a => [a.id, a]));
+const mkApp = a => ({ id: a.id, name: a.name, icon: a.icon || 'apps', type: a.id.startsWith('org.tizen.') ? 'NATIVE_LAUNCH' : 'DEEP_LINK' });
+const BUILTIN = KNOWN_LIST.map(mkApp);
+
+/* ---------- الحالة (كلها جاية من الكود الأصلي) ---------- */
+const S = {
+  conn: 'offline', detail: '', ip: '', mac: '', hasToken: false,
+  name: '', model: '', last: '', lastOk: null,
+  typing: false, text: '', live: true, tab: 'remote', apps: null
+};
+try {
+  const s = JSON.parse(call('getSettings') || '{}');
+  S.ip = s.ip || ''; S.mac = s.mac || ''; S.hasToken = !!s.hasToken;
+} catch (e) {}
+
+/* ---------- عناصر ---------- */
+const txt = $('#txt');
+const timers = new Map();
+function flash(el, ms = 1800) {
+  el.classList.add('show');
+  clearTimeout(timers.get(el));
+  timers.set(el, setTimeout(() => el.classList.remove('show'), ms));
+}
+function toast(icon, text) {
+  $('#toastIc').innerHTML = ic(icon);
+  $('#toastTx').textContent = text;
+  flash($('#toast'), 2400);
+}
+function shake(el) {
+  if (!el) return;
+  el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake');
+  el.addEventListener('animationend', () => el.classList.remove('shake'), { once: true });
+}
+function setLast(key, ok) {
+  S.last = key; S.lastOk = ok;
+  const el = $('#lastKey');
+  el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
+  render();
+}
+
+/* ---------- إرسال الأوامر ---------- */
+function wakeTv() {
+  if (!MAC_RE.test(S.mac)) {
+    toast('info', 'اكتب عنوان MAC بتاع التلفزيون الأول');
+    openDlg(); return;
+  }
+  call('wake');
+  toast('power', 'بنحاول نشغّل التلفزيون…');
+}
+function send(key) {
+  if (S.conn !== 'connected') {
+    if (key === 'KEY_POWER') { wakeTv(); return; }
+    toast('wifi', 'مش متصل بالتلفزيون — افتح الاتصال الأول');
+    shake($('#connBtn')); return;
+  }
+  call('haptic');
+  setLast(key, null);
+  call('sendKey', key);
+}
+
+/* ---------- كتابة ---------- */
+// الكتابة بتشتغل يدوياً حتى لو التلفزيون ما بعتش حدث فتح الحقل
+function imeStart() {
+  S.typing = true; S.text = ''; txt.value = '';
+  setTab('type');
+  setTimeout(() => { txt.focus(); call('showKeyboard'); }, 280);
+}
+function imeEnd() {
+  S.typing = false; S.text = ''; txt.value = '';
+  txt.blur(); call('hideKeyboard'); render();
+}
+function pushText() {
+  if (S.conn !== 'connected') return false;
+  setLast('TEXT', null);
+  call('sendText', S.text);
+  return true;
+}
+function syncText() {
+  S.text = txt.value;
+  if (S.live) pushText(); else render();
+}
+function submitText() {
+  if (S.conn !== 'connected') { toast('wifi', 'مش متصل بالتلفزيون'); return; }
+  if (!S.live && S.text) pushText();
+  send('KEY_ENTER');
+  if (S.typing) setTimeout(() => call('endText'), 150);
+}
+txt.addEventListener('input', syncText);
+txt.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); submitText(); }
+});
+$('#liveSw').addEventListener('click', e => {
+  S.live = !S.live;
+  e.currentTarget.setAttribute('aria-checked', S.live);
+  render();
+});
+$('#sendTextBtn').addEventListener('click', () => {
+  if (!pushText()) toast('wifi', 'مش متصل بالتلفزيون');
+});
+$('#bsBtn').addEventListener('click', () => { txt.value = txt.value.slice(0, -1); syncText(); txt.focus(); });
+$('#clrBtn').addEventListener('click', () => { txt.value = ''; syncText(); txt.focus(); });
+$('#enterBtn').addEventListener('click', submitText);
+$('#promptBtn').addEventListener('click', () => {
+  setTab('type');
+  setTimeout(() => { txt.focus(); call('showKeyboard'); }, 120);
+});
+
+/* ---------- أحداث الكود الأصلي ---------- */
+window.onTvEvent = raw => {
+  let e;
+  try { e = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (err) { return; }
+  if (!e || typeof e !== 'object') return;
+  switch (e.type) {
+    case 'state': {
+      const was = S.conn;
+      S.conn = LABEL[e.state] ? e.state : 'offline';
+      S.detail = String(e.detail || '');
+      if (S.conn === 'connected' && was !== 'connected') toast('check', 'تم الاتصال بالتلفزيون');
+      if (S.conn !== 'connected') { if (S.typing) { S.typing = false; txt.blur(); } }
+      if (S.conn === 'connecting' && !S.detail && !S.hasToken) S.detail = 'اقبل الطلب على شاشة التلفزيون';
+      if (S.conn === 'connected') S.hasToken = true;
+      render(); break;
+    }
+    case 'info':
+      S.name = String(e.name || ''); S.model = String(e.model || '');
+      if (e.mac && MAC_RE.test(e.mac) && !S.mac) S.mac = e.mac;
+      render(); break;
+    case 'ime':
+      if (e.state === 'start') imeStart();
+      else if (e.state === 'end') imeEnd();
+      break;
+    case 'apps':
+      if (Array.isArray(e.list) && e.list.length) {
+        const list = e.list.filter(a => a && typeof a.id === 'string').slice(0, 80).map(a => {
+          const k = KNOWN[a.id];
+          return mkApp({ id: a.id, name: k ? k.name : String(a.name || a.id), icon: k ? k.icon : 'apps' });
+        });
+        const rank = a => { const i = KNOWN_LIST.findIndex(k => k.id === a.id); return i < 0 ? 999 : i; };
+        list.sort((a, b) => rank(a) - rank(b));
+        S.apps = list; renderApps();
+      }
+      break;
+    case 'sent':
+      setLast(String(e.key || ''), !!e.ok);
+      if (!e.ok) toast('close', 'الأمر ما اتبعتش — الاتصال مقطوع');
+      break;
+    case 'error':
+      toast('info', String(e.message || 'حصل خطأ')); break;
+  }
+};
+
+window.onNativeBack = () => {
+  if (dlg.open) { dlg.close(); return true; }
+  if (S.tab !== 'remote') { setTab('remote'); return true; }
+  return false;
+};
+
+/* ---------- ضغط الأزرار (مع التكرار عند الإطالة) ---------- */
+const fire = el => send(el.dataset.key);
+let press = null;
+document.addEventListener('pointerdown', e => {
+  const el = e.target.closest('[data-key]');
+  if (!el || e.button > 0) return;
+  press = { el, id: e.pointerId, repeating: false, t: 0, iv: 0 };
+  el.classList.add('is-pressed');
+  if (el.hasAttribute('data-repeat')) {
+    press.t = setTimeout(() => {
+      press.repeating = true; fire(el);
+      press.iv = setInterval(() => fire(el), 95);
+    }, 380);
+  }
+});
+function endPress(e, doFire) {
+  if (!press || e.pointerId !== press.id) return;
+  const p = press; press = null;
+  clearTimeout(p.t); clearInterval(p.iv);
+  p.el.classList.remove('is-pressed');
+  if (doFire && !p.repeating) fire(p.el);
+}
+document.addEventListener('pointerup', e => {
+  if (!press) return;
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  endPress(e, !!under && press.el.contains(under));
+});
+document.addEventListener('pointercancel', e => endPress(e, false));
+document.addEventListener('contextmenu', e => { if (e.target.closest('[data-key],.pad')) e.preventDefault(); });
+// الكيبورد وقارئ الشاشة (النقر المركب بدون ضغطة ماوس/لمس)
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-key]');
+  if (el && e.detail === 0) fire(el);
+});
+
+/* ---------- لوحة اللمس ---------- */
+const pad = $('#pad'), dot = $('#padDot');
+let pd = null;
+const stepPx = () => 64 - (+$('#sens').value) * 10;
+function edgeHit(d) {
+  const el = $(`.pad-edge[data-d=${d}]`); if (!el) return;
+  el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 200);
+}
+function placeDot(e) {
+  const r = pad.getBoundingClientRect();
+  dot.style.left = (e.clientX - r.left) + 'px';
+  dot.style.top = (e.clientY - r.top) + 'px';
+}
+pad.addEventListener('pointerdown', e => {
+  pad.setPointerCapture(e.pointerId);
+  pd = { id: e.pointerId, x: e.clientX, y: e.clientY, ax: 0, ay: 0, tot: 0, t: performance.now() };
+  pad.classList.add('active'); placeDot(e);
+});
+pad.addEventListener('pointermove', e => {
+  if (!pd || e.pointerId !== pd.id) return;
+  placeDot(e);
+  const dx = e.clientX - pd.x, dy = e.clientY - pd.y;
+  pd.x = e.clientX; pd.y = e.clientY;
+  pd.ax += dx; pd.ay += dy; pd.tot += Math.hypot(dx, dy);
+  const step = stepPx();
+  if (Math.abs(pd.ax) >= step && Math.abs(pd.ax) >= Math.abs(pd.ay)) {
+    const d = pd.ax > 0 ? 'right' : 'left';
+    send('KEY_' + d.toUpperCase()); edgeHit(d); pd.ax = 0; pd.ay = 0;
+  } else if (Math.abs(pd.ay) >= step) {
+    const d = pd.ay > 0 ? 'down' : 'up';
+    send('KEY_' + d.toUpperCase()); edgeHit(d); pd.ax = 0; pd.ay = 0;
+  }
+});
+function padEnd(e, tap) {
+  if (!pd || e.pointerId !== pd.id) return;
+  const p = pd; pd = null; pad.classList.remove('active');
+  if (tap && p.tot < 8 && performance.now() - p.t < 350) {
+    const r = pad.getBoundingClientRect();
+    const rip = document.createElement('span'); rip.className = 'rip';
+    rip.style.left = (e.clientX - r.left) + 'px'; rip.style.top = (e.clientY - r.top) + 'px';
+    pad.appendChild(rip); rip.addEventListener('animationend', () => rip.remove());
+    send('KEY_ENTER');
+  }
+}
+pad.addEventListener('pointerup', e => padEnd(e, true));
+pad.addEventListener('pointercancel', e => padEnd(e, false));
+
+/* ---------- التبويبات ---------- */
+function placeInd() {
+  const a = $('.tab[aria-selected=true]'), ind = $('#tabInd');
+  ind.style.width = a.offsetWidth + 'px';
+  ind.style.transform = `translateX(${a.offsetLeft}px)`;
+}
+function setTab(name) {
+  S.tab = name;
+  $$('.tab').forEach(t => {
+    const on = t.dataset.tab === name;
+    t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
+  });
+  $$('.panel').forEach(p => p.hidden = p.id !== 'p-' + name);
+  placeInd(); render();
+}
+$('#tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  setTab(t.dataset.tab);
+  if (t.dataset.tab === 'type' && S.typing) setTimeout(() => { txt.focus(); call('showKeyboard'); }, 200);
+});
+$('#tabs').addEventListener('keydown', e => {
+  const tabs = $$('.tab'), i = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+  let n = -1;
+  if (e.key === 'ArrowLeft') n = (i + 1) % tabs.length;       // RTL
+  if (e.key === 'ArrowRight') n = (i - 1 + tabs.length) % tabs.length;
+  if (n > -1) { e.preventDefault(); tabs[n].focus(); setTab(tabs[n].dataset.tab); }
+});
+addEventListener('resize', placeInd);
+
+/* ---------- لوحة الأرقام ---------- */
+$('#numpad').innerHTML =
+  [1,2,3,4,5,6,7,8,9].map(n => `<button class="k" data-key="KEY_${n}">${n}</button>`).join('') +
+  `<button class="k sm" data-key="KEY_CH_LIST">${ic('list')}القائمة</button>` +
+  `<button class="k" data-key="KEY_0">0</button>` +
+  `<button class="k sm" data-key="KEY_PRECH">${ic('prev')}السابقة</button>`;
+$('#numToggle').addEventListener('click', e => {
+  const btn = e.currentTarget;
+  const open = btn.getAttribute('aria-expanded') !== 'true';
+  btn.setAttribute('aria-expanded', open);
+  $('#numDrawer').classList.toggle('open', open);
+  if (open) setTimeout(() => btn.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150);
+});
+
+/* ---------- التطبيقات ---------- */
+function renderApps() {
+  const list = S.apps && S.apps.length ? S.apps : BUILTIN;
+  $('#appsGrid').innerHTML = list.map((a, i) =>
+    `<button class="k app-tile" data-app="${i}"><span class="app-ico">${ic(a.icon)}</span>${esc(a.name)}</button>`).join('');
+  $('#appsNote').textContent = S.apps && S.apps.length
+    ? 'دي التطبيقات المثبّتة على التلفزيون. اضغط على أي واحد وهيفتح.'
+    : 'قائمة جاهزة، وبعض التطبيقات ممكن ما تشتغلش على موديلك. لو التلفزيون رجّع قائمة تطبيقاته هتظهر هنا لوحدها.';
+}
+$('#appsGrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-app]');
+  if (!b) return;
+  const list = S.apps && S.apps.length ? S.apps : BUILTIN;
+  const app = list[+b.dataset.app];
+  if (!app) return;
+  if (S.conn !== 'connected') { toast('wifi', 'مش متصل بالتلفزيون'); shake($('#connBtn')); return; }
+  call('haptic');
+  setLast('LAUNCH_APP', null);
+  call('launchApp', app.id, app.type);
+  toast(app.icon, 'طلب فتح ' + app.name);
+});
+
+/* ---------- الاتصال ---------- */
+const dlg = $('#dlg'), ipInput = $('#ipInput'), macInput = $('#macInput');
+function openDlg() {
+  ipInput.value = S.ip; macInput.value = S.mac;
+  if (!dlg.open) dlg.showModal();
+}
+function readForm() {
+  const ip = ipInput.value.trim(), mac = macInput.value.trim();
+  if (!IP_RE.test(ip)) { shake(ipInput); toast('info', 'اكتب عنوان IP صحيح، زي 192.168.1.20'); return null; }
+  if (mac && !MAC_RE.test(mac)) { shake(macInput); toast('info', 'عنوان MAC لازم يكون زي AA:BB:CC:DD:EE:FF'); return null; }
+  return { ip, mac };
+}
+$('#connBtn').addEventListener('click', openDlg);
+$('#dlgClose').addEventListener('click', () => dlg.close());
+dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+$('#dlgConnect').addEventListener('click', () => {
+  const f = readForm(); if (!f) return;
+  S.ip = f.ip; S.mac = f.mac;
+  call('saveSettings', f.ip, f.mac);
+  S.conn = 'connecting'; S.detail = ''; dlg.close(); render();
+  call('connect', f.ip);
+});
+$('#dlgDisconnect').addEventListener('click', () => { dlg.close(); call('disconnect'); });
+$('#dlgWake').addEventListener('click', () => {
+  const f = readForm(); if (!f) return;
+  if (!f.mac) { shake(macInput); toast('info', 'اكتب عنوان MAC الأول'); return; }
+  S.ip = f.ip; S.mac = f.mac;
+  call('saveSettings', f.ip, f.mac);
+  dlg.close(); wakeTv();
+});
+
+/* ---------- الرسم ---------- */
+function render() {
+  const c = $('#connBtn');
+  c.dataset.state = S.conn;
+  $('#connLabel').textContent = LABEL[S.conn];
+  $('#connIp').textContent = S.conn === 'connected' && S.ip ? '· ' + S.ip : '';
+
+  $('#stDot').dataset.state = S.conn;
+  $('#stState').textContent = LABEL[S.conn];
+  $('#stDetail').textContent = S.detail;
+  $('#stDetail').hidden = !S.detail;
+  $('#stInfo').hidden = !(S.name || S.model);
+  $('#stNameRow').hidden = !S.name; $('#stName').textContent = S.name;
+  $('#stModelRow').hidden = !S.model; $('#stModel').textContent = S.model;
+
+  $('#lastKey').textContent = S.last || '—';
+  const li = $('#lastIc');
+  li.toggleAttribute('hidden', !S.last || S.lastOk === null);
+  li.setAttribute('class', 'i ' + (S.lastOk ? 'is-ok' : 'is-bad'));
+  li.innerHTML = `<use href="#i-${S.lastOk ? 'check' : 'close'}"/>`;
+
+  $('#imeBadge').hidden = !S.typing;
+  $('#typeStatus').classList.toggle('live', S.typing);
+  $('#typeStatusTx').textContent = S.typing ? 'التلفزيون ينتظر كتابة' : 'لا يوجد حقل مفتوح';
+  $('#sendTextBtn').hidden = S.live;
+
+  const showPrompt = S.typing && S.tab !== 'type';
+  const pr = $('#prompt');
+  pr.classList.toggle('show', showPrompt);
+  pr.inert = !showPrompt;
+  document.body.classList.toggle('has-prompt', showPrompt);
+}
+
+/* ---------- بداية الصفحة ---------- */
+function intro() {
+  $$('#p-remote .k, #p-remote .rocker, #p-remote .dial').forEach((el, i) => {
+    el.style.setProperty('--i', i);
+    el.classList.add('stamp');
+    el.addEventListener('animationend', () => el.classList.remove('stamp'), { once: true });
+  });
+}
+renderApps(); render(); intro();
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(placeInd);
+placeInd();
+call('ready');
+if (!S.ip) setTimeout(openDlg, 700);
+})();
+</script>
+</body>
+</html>
